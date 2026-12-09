@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const suggestions = [
   { icon: "✦", title: "یادگیری و آموزش", detail: "یک موضوع پیچیده را ساده و مرحله‌به‌مرحله توضیح بده" },
@@ -18,9 +18,33 @@ function extractText(payload) {
 export default function App() {
   const [prompt, setPrompt] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [messages, setMessages] = useState([]);
+  const [history, setHistory] = useState(readSavedConversations);
+  const [activeConversationId, setActiveConversationId] = useState(() => readSavedConversations()[0]?.id || null);
+  const [messages, setMessages] = useState(() => readSavedConversations()[0]?.messages || []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, MAX_SAVED_CONVERSATIONS)));
+    } catch {
+      setError("فضای ذخیره‌سازی مرورگر در دسترس نیست؛ گفت‌وگوها ممکن است پس از بستن صفحه باقی نمانند.");
+    }
+  }, [history]);
+
+  useEffect(() => {
+    if (!activeConversationId || messages.length === 0) return;
+    setHistory((current) => {
+      const updatedConversation = {
+        id: activeConversationId,
+        title: conversationTitle(messages),
+        updatedAt: Date.now(),
+        messages: messages.slice(-40)
+      };
+      const withoutCurrent = current.filter((item) => item.id !== activeConversationId);
+      return [updatedConversation, ...withoutCurrent].slice(0, MAX_SAVED_CONVERSATIONS);
+    });
+  }, [messages, activeConversationId]);
 
 
   async function submitMessage(event) {
@@ -28,12 +52,12 @@ export default function App() {
     const content = prompt.trim();
     if (!content || busy) return;
 
-    const userMessage = { id: `u-${Date.now()}`, role: "user", content };
+    const conversationId = activeConversationId || `c-${Date.now()}`;\n    const userMessage = { id: `u-${Date.now()}`, role: "user", content };
     const assistantId = `a-${Date.now() + 1}`;
     const assistantMessage = { id: assistantId, role: "assistant", content: "" };
     const nextMessages = [...messages, userMessage].slice(-20);
 
-    setMessages([...nextMessages, assistantMessage]);
+    setActiveConversationId(conversationId);\n    setMessages([...nextMessages, assistantMessage]);
     setPrompt("");
     setError("");
     setBusy(true);
@@ -74,10 +98,30 @@ export default function App() {
 
   function startNewChat() {
     if (busy) return;
+    setActiveConversationId(null);
     setMessages([]);
     setPrompt("");
     setError("");
     setMenuOpen(false);
+  }
+
+  function openConversation(conversation) {
+    if (busy) return;
+    setActiveConversationId(conversation.id);
+    setMessages(conversation.messages);
+    setPrompt("");
+    setError("");
+    setMenuOpen(false);
+  }
+
+  function deleteConversation(event, conversationId) {
+    event.stopPropagation();
+    if (busy) return;
+    setHistory((current) => current.filter((item) => item.id !== conversationId));
+    if (activeConversationId === conversationId) {
+      setActiveConversationId(null);
+      setMessages([]);
+    }
   }
 
   function chooseSuggestion(detail) {
@@ -103,15 +147,28 @@ export default function App() {
 
         <div className="sidebar-section">
           <div className="section-label">فضای کاری</div>
-          <div className="sidebar-link active"><span>◷</span> گفت‌وگوی فعلی</div>
-          <div className="sidebar-link muted"><span>▤</span> تاریخچه گفتگوها</div>
+          <div className={`sidebar-link ${messages.length ? "active" : ""}`}><span>◷</span> گفت‌وگوی فعلی</div>
+          <div className="history-heading"><span>گفت‌وگوهای اخیر</span><span>{history.length}</span></div>
+          <div className="history-list">
+            {history.length === 0 ? (
+              <div className="history-empty">هنوز گفت‌وگویی ذخیره نشده است.</div>
+            ) : history.map((conversation) => (
+              <div className={`history-item ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
+                <button className="history-open" onClick={() => openConversation(conversation)} title={conversation.title}>
+                  <span className="history-icon">▤</span>
+                  <span>{conversation.title}</span>
+                </button>
+                <button className="history-delete" onClick={(event) => deleteConversation(event, conversation.id)} aria-label="حذف گفتگو" title="حذف گفتگو">×</button>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="sidebar-bottom">
           <div className="profile-avatar">م</div>
           <div className="profile-copy">
             <strong>مهمان</strong>
-            <span>گفت‌وگو در همین نشست</span>
+            <span>ذخیره‌شده در این مرورگر</span>
           </div>
           <span className="more-icon">···</span>
         </div>
@@ -196,7 +253,7 @@ export default function App() {
 
         <footer className="page-footer">
           <span>پیام‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند.</span>
-          <span><i /> تاریخچه گفتگو روی سرور ذخیره نمی‌شود</span>
+          <span><i /> تاریخچه فقط در همین مرورگر ذخیره می‌شود</span>
         </footer>
       </main>
     </div>
