@@ -57,7 +57,7 @@ function sanitizeHistory(value) {
         .map((message) => ({
           id: message.id,
           role: message.role,
-          content: message.content.slice(0, 12000)
+          content: message.content.slice(0, 6000)
         }));
       return {
         id: item.id,
@@ -69,6 +69,18 @@ function sanitizeHistory(value) {
     .filter((item) => item.messages.length > 0)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_CONVERSATIONS);
+}
+
+function messagesForRequest(value) {
+  const selected = [];
+  let totalChars = 0;
+  for (const message of value.slice(-20).reverse()) {
+    const content = message.content.slice(0, 6000);
+    if (totalChars + content.length > 20000) break;
+    selected.push({ role: message.role, content });
+    totalChars += content.length;
+  }
+  return selected.reverse();
 }
 
 function AppContent() {
@@ -169,7 +181,7 @@ function AppContent() {
         method: "POST",
         headers: { "content-type": "application/json", "accept": "application/json" },
         body: JSON.stringify({
-          messages: next.map(({ role, content: messageContent }) => ({ role, content: messageContent }))
+          messages: messagesForRequest(next)
         })
       });
 
