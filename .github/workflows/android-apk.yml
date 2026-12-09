@@ -56,6 +56,19 @@ jobs:
         working-directory: android-app/android
         run: ./gradlew assembleRelease --no-daemon
 
+      - name: Install and launch APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install -r android-app/android/app/build/outputs/apk/release/app-release.apk
+            adb shell monkey -p com.afiruzan.persiangpt 1
+            sleep 15
+            adb shell pidof com.afiruzan.persiangpt
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
