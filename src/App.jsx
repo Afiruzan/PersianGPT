@@ -22,47 +22,6 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function readEventStream(response, assistantId) {
-    if (!response.body) throw new Error("پاسخ جریانی از سرور دریافت نشد.");
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    function append(text) {
-      if (!text) return;
-      setMessages((current) => current.map((message) =>
-        message.id === assistantId ? { ...message, content: message.content + text } : message
-      ));
-    }
-
-    while (true) {
-      const { value, done } = await reader.read();
-      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (!data || data === "[DONE]") continue;
-        try {
-          append(extractText(JSON.parse(data)));
-        } catch {
-          // Ignore non-JSON keepalive or provider metadata events.
-        }
-      }
-      if (done) break;
-    }
-
-    const finalLine = buffer.trim();
-    if (finalLine.startsWith("data:")) {
-      const data = finalLine.slice(5).trim();
-      if (data && data !== "[DONE]") {
-        try { append(extractText(JSON.parse(data))); } catch { /* ignore final metadata */ }
-      }
-    }
-  }
 
   async function submitMessage(event) {
     event.preventDefault();
@@ -97,11 +56,13 @@ export default function App() {
         throw new Error(detail);
       }
 
-      await readEventStream(response, assistantId);
+      const payload = await response.json();
+      const answer = typeof payload?.answer === "string" ? payload.answer.trim() : "";
+      if (!answer) {
+        throw new Error(payload?.error || "مدل پاسخ متنی قابل‌استفاده‌ای برنگرداند.");
+      }
       setMessages((current) => current.map((message) =>
-        message.id === assistantId && !message.content
-          ? { ...message, content: "پاسخی دریافت نشد. لطفاً دوباره تلاش کنید." }
-          : message
+        message.id === assistantId ? { ...message, content: answer } : message
       ));
     } catch (err) {
       setMessages((current) => current.filter((message) => message.id !== assistantId));
