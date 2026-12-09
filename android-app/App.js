@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -14,7 +13,6 @@ import {
   View
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 const HISTORY_KEY = "persiangpt.android.history.v1";
@@ -22,7 +20,6 @@ const MAX_CONVERSATIONS = 30;
 const MAX_MESSAGES = 40;
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
-  Constants.expoConfig?.extra?.apiBaseUrl ||
   "https://persiangpt.ca-ce15.workers.dev";
 
 const SUGGESTIONS = [
@@ -47,6 +44,7 @@ function AppContent() {
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState([]);
   const [history, setHistory] = useState([]);
+  const [historyReady, setHistoryReady] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,14 +63,16 @@ function AppContent() {
           .slice(0, MAX_CONVERSATIONS);
         setHistory(safe);
       })
-      .catch(() => setError("خواندن تاریخچه ذخیره‌شده ممکن نشد."));
+      .catch(() => setError("خواندن تاریخچه ذخیره‌شده ممکن نشد."))
+      .finally(() => setHistoryReady(true));
     return () => { alive = false; };
   }, []);
 
   useEffect(() => {
+    if (!historyReady) return;
     AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, MAX_CONVERSATIONS)))
       .catch(() => setError("ذخیره تاریخچه در دستگاه ممکن نشد."));
-  }, [history]);
+  }, [history, historyReady]);
 
   useEffect(() => {
     if (!activeId || messages.length === 0) return;
