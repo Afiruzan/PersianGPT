@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "PersianGPT",
+    "slug": "persiangpt",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.afiruzan.persiangpt",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#101114"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": []
+    },
+    "extra": {
+      "apiBaseUrl": "https://persiangpt.ca-ce15.workers.dev"
+    }
+  }
+}

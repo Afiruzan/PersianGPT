@@ -24,3 +24,32 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+      - name: Verify published static pages
+        run: |
+          test -s dist/index.html
+          test -s dist/privacy.html
+          test -s dist/terms.html
+          echo "Frontend and legal pages are present in the Worker assets directory."
+      - name: Validate draft D1 migration syntax without connecting to a database
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          migration = Path("migrations/0001_identity_billing.sql").read_text(encoding="utf-8")
+          connection = sqlite3.connect(":memory:")
+          connection.executescript(migration)
+          tables = {
+              row[0]
+              for row in connection.execute(
+                  "SELECT name FROM sqlite_master WHERE type = 'table'"
+              )
+          }
+          expected = {"users", "sessions", "entitlements", "usage_events", "billing_events"}
+          missing = expected - tables
+          if missing:
+              raise SystemExit(f"Missing expected tables: {sorted(missing)}")
+          print("Draft account/billing migration syntax is valid; no persistent database was changed.")
+          PY
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx wrangler deploy --dry-run --outdir=.wrangler/deploy
