@@ -52,12 +52,14 @@ export default function App() {
     const content = prompt.trim();
     if (!content || busy) return;
 
-    const conversationId = activeConversationId || `c-${Date.now()}`;\n    const userMessage = { id: `u-${Date.now()}`, role: "user", content };
+    const conversationId = activeConversationId || `c-${Date.now()}`;
+    const userMessage = { id: `u-${Date.now()}`, role: "user", content };
     const assistantId = `a-${Date.now() + 1}`;
     const assistantMessage = { id: assistantId, role: "assistant", content: "" };
     const nextMessages = [...messages, userMessage].slice(-20);
 
-    setActiveConversationId(conversationId);\n    setMessages([...nextMessages, assistantMessage]);
+    setActiveConversationId(conversationId);
+    setMessages([...nextMessages, assistantMessage]);
     setPrompt("");
     setError("");
     setBusy(true);
