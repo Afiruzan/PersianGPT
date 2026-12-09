@@ -40,6 +40,16 @@ npx expo run:android
 
 The repository workflow `.github/workflows/android-apk.yml` generates the native Android project, builds a release APK, and uploads it as a GitHub Actions artifact. The APK can then be downloaded from the workflow run. The workflow does not publish to any app store automatically.
 
+## User-facing legal pages
+
+- Privacy notice: https://persiangpt.ca-ce15.workers.dev/privacy.html
+- Terms of use: https://persiangpt.ca-ce15.workers.dev/terms.html
+- These are initial disclosures for the current anonymous MVP and require legal review before commercial launch.
+
+## Monetization planning
+
+The account, entitlement, and dual-market billing architecture is documented in [`docs/MONETIZATION_ROADMAP.md`](../docs/MONETIZATION_ROADMAP.md). No account, payment, or subscription functionality is currently implemented.
+
 ## Store release
 
 - Android application ID: `com.afiruzan.persiangpt`
