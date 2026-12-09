@@ -89,6 +89,9 @@ h1 { margin: 0; font-size: clamp(29px,4vw,41px); line-height: 1.55; letter-spaci
 .notice span { font-size: 15px; }
 .page-footer { display: flex; justify-content: space-between; padding: 15px 34px; border-top: 1px solid var(--line); color: #696b76; font-size: 9px; }
 .page-footer span:last-child { display: flex; align-items: center; gap: 7px; }
+.page-footer .legal-links { display: flex; align-items: center; gap: 12px; }
+.page-footer .legal-links a { color: #bca5e8; text-decoration: none; }
+.page-footer .legal-links a:hover { text-decoration: underline; }
 .page-footer i { width: 5px; height: 5px; border-radius: 50%; background: #a78bfa; }
 .backdrop { display: none; }
 @media (max-width: 760px) {
