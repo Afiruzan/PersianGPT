@@ -1,64 +1,44 @@
-# PersianGPT — Privacy and Security Requirements
+# PersianGPT — Privacy and Security
 
-**Status:** Requirements for implementation; not a legal privacy policy.
+**Status:** Engineering requirements and current implementation notes; not legal advice or a complete legal privacy policy.
 
-## 1. Data minimization
+## 1. Data flow
 
-- Do not require an account for the MVP.
-- Do not store chat history on the server by default.
-- Keep conversation state in the browser session unless the user is explicitly offered a history feature with clear controls.
-- Do not collect names, email addresses, phone numbers, or precise location unless a future feature genuinely requires them.
-- Do not log full prompts or assistant responses for routine diagnostics.
+When a visitor submits a message:
+1. The browser sends the recent conversation messages to PersianGPT's `/api/chat` endpoint.
+2. The Cloudflare Worker validates the request and forwards the conversation to Cloudflare Workers AI for inference.
+3. The generated response is streamed back to the browser.
 
-## 2. Model-provider disclosure
+The MVP does not intentionally save chat history to a PersianGPT database. Conversation state remains in browser memory and is lost when the page is reloaded or closed. The request is nevertheless processed by Cloudflare infrastructure; do not describe the service as fully offline or as never transmitting user data.
 
-Before sending a message to an external model provider, the interface must clearly explain that the message is transmitted to that provider for processing. The final privacy notice must identify the actual provider and link to its current privacy/retention terms.
+## 2. Model provider
 
-Do not state that conversations are private, never retained, or never used for training unless the selected provider's current terms and configuration substantiate that claim.
+The configured model is `@cf/zai-org/glm-4.7-flash`. Cloudflare's model catalog currently marks this model as Zero Data Retention (ZDR). This provider-level designation does not remove the need to review Cloudflare's current service terms, account settings, abuse/security logging, and applicable privacy documentation before launch.
 
 ## 3. Secrets
 
-- Provider API keys must exist only in server-side secret storage.
-- Never place keys in frontend JavaScript, HTML, public environment variables, Git commits, screenshots, or client-visible error messages.
-- If a key is accidentally committed, revoke/rotate it immediately; deleting the visible file alone is insufficient.
+- No model API key is placed in browser code.
+- The Worker uses the Cloudflare AI binding rather than a provider key embedded in the repository.
+- Never commit account tokens, API keys, or local `.dev.vars` files.
 
-## 4. API protection
+## 4. Implemented safeguards
 
-- Validate request schema and allowed roles.
-- Bound message count, input length, and generated output.
-- Apply rate limits and abuse protection before opening public access.
-- Do not let clients select arbitrary upstream URLs.
-- Use HTTPS only.
-- Avoid exposing stack traces, internal hostnames, tokens, or provider diagnostics.
+- Only `POST /api/chat` is accepted.
+- Client-supplied system roles are rejected.
+- Message count and content lengths are bounded.
+- Request body is size-limited.
+- A Cloudflare rate-limiting binding is configured at 10 requests per 60 seconds per connecting IP.
+- Provider errors are not returned verbatim to visitors.
+- Responses include `cache-control: no-store` on JSON errors and `nosniff`.
 
-## 5. Browser security
+The built-in Cloudflare rate limiter is approximate, per-location, and can allow bursts beyond its configured threshold. It is not a strict global daily spending cap.
 
-- Use a restrictive Content Security Policy where compatible.
-- Avoid unsafe HTML rendering; sanitize any HTML-capable Markdown output.
-- Use secure response headers.
-- Keep dependencies minimal and update them regularly.
-- Do not add analytics or advertising trackers without an explicit product decision and disclosure.
+## 5. Remaining launch checks
 
-## 6. Retention and deletion
-
-The MVP should not persist conversations on the server. If persistence is introduced later, document:
-- what is stored,
-- why it is stored,
-- where it is stored,
-- retention duration,
-- who can access it,
-- how users can delete it.
-
-## 7. Launch checklist
-
-- [ ] Provider and its data terms identified.
-- [ ] User-facing disclosure accurately describes data flow.
-- [ ] No secrets in repository or client bundle.
-- [ ] Input and output limits configured.
-- [ ] Rate limiting enabled.
-- [ ] Error responses do not leak internal details.
-- [ ] Markdown/HTML rendering reviewed for injection risks.
-- [ ] HTTPS and security headers verified.
-- [ ] Actual retention behavior tested and documented.
-
-This document is an engineering checklist, not a substitute for jurisdiction-specific legal advice.
+- [ ] Verify Cloudflare account and model access.
+- [ ] Verify the actual model's current retention and privacy terms.
+- [ ] Test that chat contents are not written to a PersianGPT database or logs.
+- [ ] Verify no secret is present in the browser bundle or Git history.
+- [ ] Verify rate-limit behavior under repeated requests.
+- [ ] Add a public-facing privacy notice linked from the UI.
+- [ ] Add abuse reporting/contact information before public promotion.
