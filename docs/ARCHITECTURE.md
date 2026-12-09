@@ -1,68 +1,56 @@
-# PersianGPT — Proposed Architecture
+# PersianGPT — Architecture
 
-**Status:** Proposal; not yet implemented or provider-validated.
+**Status:** Source implementation committed; deployment and live inference still require Cloudflare account authorization and verification.
 
-## 1. Design principles
+## 1. Design
 
-- Keep the browser thin: it renders the interface and calls our own server endpoint.
-- Keep provider credentials on the server only.
-- Separate static web hosting from model inference.
-- Make the model provider replaceable through a small adapter.
-- Avoid persistent chat storage in the MVP unless a later requirement justifies it.
-- Fail safely when the provider is unavailable or its free quota is exhausted.
+- The browser renders the React/Vite chat UI.
+- The same-origin Cloudflare Worker serves static assets and handles `POST /api/chat`.
+- The Worker validates message structure and size, adds a fixed system instruction, applies a basic rate limit, and calls Workers AI through the `env.AI` binding.
+- The model response is streamed to the browser as server-sent events.
+- Conversation history is held in browser memory only; the MVP does not write chat history to a database.
 
 ## 2. Logical architecture
 
 ```text
-Visitor's browser
-      |
-      | HTTPS
-      v
-PersianGPT web interface
-      |
-      | POST /api/chat (bounded request)
-      v
-Server-side chat handler
-      |
-      | provider adapter + secret binding
-      v
-Selected AI inference provider
-      |
-      v
-Assistant response / stream
-      |
-      v
-Browser transcript
+Visitor browser
+     |
+     | HTTPS, same origin
+     v
+Cloudflare Worker
+     |-- static files (Vite dist/)
+     |
+     | POST /api/chat
+     v
+Validation + rate limiter
+     |
+     | env.AI.run(...)
+     v
+Workers AI — GLM-4.7-Flash
+     |
+     | streamed SSE response
+     v
+React conversation view
 ```
 
-## 3. Candidate technology
+## 3. Selected model
 
-| Layer | Candidate | Decision |
-|---|---|---|
-| Source control | GitHub | Selected |
-| Web UI | Next.js / React | Candidate |
-| Styling | CSS with RTL support | Candidate |
-| Hosting | Cloudflare Pages or another eligible free static/web tier | Not selected |
-| Server endpoint | Cloudflare Worker or host-native server function | Not selected |
-| Inference | Provider with a verified free tier, or a separately hosted open model | Not selected |
+Model ID: `@cf/zai-org/glm-4.7-flash`
 
-These are candidates, not claims that a deployment or free inference capacity is already available.
+Cloudflare describes this as a multilingual text-generation model optimized for dialogue and instruction following across 100+ languages, with a 131,072-token context window. It is listed among models available on the Workers Free plan. Persian quality still requires practical human evaluation; multilingual marketing claims are not a substitute for Persian benchmarks.
 
-## 4. Provider selection gates
+## 4. Runtime configuration
 
-Before committing to an inference provider, verify from current official documentation and a real test:
+`wrangler.jsonc` defines:
+- Worker name: `persiangpt`
+- Entry point: `worker/index.js`
+- Static asset directory: `dist`
+- AI binding: `AI`
+- Rate limiting binding: `RATE_LIMITER`, 10 requests per 60 seconds per connecting IP
 
-1. Signup and API access are available to the project owner from their actual location.
-2. The free tier explicitly permits the intended public-facing use.
-3. The current quota, rate limits, context limits, and model list are sufficient for a small MVP.
-4. The provider's terms permit the proposed use and disclose how prompts/responses are handled.
-5. The endpoint supports the required language quality and streaming behavior.
-6. The chosen hosting environment can reach the provider endpoint.
-7. No payment method or paid upgrade is required for the initial test, unless the owner explicitly approves it.
+The rate limiter is approximate and operates independently in each Cloudflare location. It is an abuse-control measure, not a strict global quota or identity system.
 
-If no provider passes these gates, keep the UI as a clearly labelled prototype and do not claim that public AI chat is operational.
-
-## 5. API contract (proposed)
+## 5. API contract
 
 `POST /api/chat`
 
@@ -75,27 +63,35 @@ Request:
 }
 ```
 
-Response: provider-independent assistant text or a documented stream. The server must validate roles, message count, and content length; it must not accept arbitrary provider URLs or model identifiers from the browser.
+Only `user` and `assistant` roles are accepted from the browser. The server inserts its own system prompt. The endpoint limits message count, per-message length, and total request size.
 
-## 6. Operational safeguards
+Success: `text/event-stream` from Workers AI.
 
-- Store credentials only in deployment secret bindings/environment variables.
-- Never commit `.env` files or API keys.
-- Set request and output limits.
-- Add basic rate limiting and abuse protection before public launch.
-- Return generic client-facing errors; keep sensitive provider diagnostics out of public responses.
-- Add health checks that do not expose secrets or internal configuration.
-- Track quota consumption without logging full prompt content.
+Errors: JSON with a user-safe Persian error message and an appropriate HTTP status.
 
-## 7. Deployment stages
+## 6. Free-tier constraints
 
-1. Browser-based source review and implementation.
-2. Preview deployment with no public model access.
-3. Provider integration using a test secret.
-4. End-to-end tests from the deployed preview.
-5. Privacy/security review.
-6. Public deployment only after acceptance criteria pass.
+Workers AI has a 10,000-Neuron daily free allocation. It is shared across the account's Workers AI usage and resets daily. Requests fail after the free allocation is exhausted unless the account is upgraded. The free allocation does not mean unlimited inference, and public traffic can consume it.
 
-## 8. Current state
+The Workers Free plan also has request and runtime limits. Before public launch, configure spending/usage controls where available and monitor consumption.
 
-Only the repository and initial specifications exist at this stage. No frontend, backend, model integration, automated test run, or public deployment has been completed.
+## 7. Deployment
+
+Use Cloudflare Workers Builds:
+- Connect GitHub repository `Afiruzan/PersianGPT`.
+- Production branch: `main`.
+- Worker name must match `persiangpt` in `wrangler.jsonc`.
+- Build command: `npm run build`.
+- Deploy command: `npx wrangler deploy`.
+
+The repository includes a GitHub Actions build workflow for source validation. Cloudflare deployment is a separate workflow and is not claimed complete until its dashboard run succeeds.
+
+## 8. Known gaps before public launch
+
+- Cloudflare account authorization and first deployment.
+- Confirm Workers AI binding activation and model access on the actual account.
+- Run end-to-end Persian and English tests against the deployed URL.
+- Review actual response quality and latency.
+- Verify rate limiting and quota behavior.
+- Add a public privacy notice and contact/feedback path.
+- Consider stronger abuse controls (for example Turnstile and/or a stricter quota mechanism) before promoting the service broadly.
