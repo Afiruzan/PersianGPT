@@ -1,5 +1,27 @@
 import { useEffect, useState } from "react";
 
+const HISTORY_KEY = "persiangpt.chat-history.v1";
+const MAX_SAVED_CONVERSATIONS = 30;
+
+function readSavedConversations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((item) => item && typeof item.id === "string" && Array.isArray(item.messages))
+      .slice(0, MAX_SAVED_CONVERSATIONS);
+  } catch {
+    return [];
+  }
+}
+
+function conversationTitle(messages) {
+  const firstUserMessage = messages.find((message) => message?.role === "user" && typeof message.content === "string");
+  if (!firstUserMessage) return "گفت‌وگوی جدید";
+  const title = firstUserMessage.content.trim().replace(/\\s+/g, " ");
+  return title.length > 36 ? `${title.slice(0, 36)}…` : title || "گفت‌وگوی جدید";
+}
+
 const suggestions = [
   { icon: "✦", title: "یادگیری و آموزش", detail: "یک موضوع پیچیده را ساده و مرحله‌به‌مرحله توضیح بده" },
   { icon: "⌘", title: "برنامه‌نویسی", detail: "در طراحی و رفع اشکال کد به من کمک کن" },
