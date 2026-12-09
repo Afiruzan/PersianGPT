@@ -278,6 +278,7 @@ export default function App() {
         <footer className="page-footer">
           <span>پیام‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند.</span>
           <span><i /> تاریخچه فقط در همین مرورگر ذخیره می‌شود</span>
+          <span className="legal-links"><a href="/privacy.html">حریم خصوصی</a><a href="/terms.html">شرایط استفاده</a></span>
         </footer>
       </main>
     </div>
