@@ -86,20 +86,28 @@ export default {
     }
 
     try {
-      const stream = await env.AI.run(MODEL_ID, {
+      // Use a non-streaming response first for maximum compatibility while
+      // validating the production model connection. The API returns one
+      // normalized JSON payload to the browser.
+      const result = await env.AI.run(MODEL_ID, {
         messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-        stream: true,
+        stream: false,
         max_tokens: 1_200,
         temperature: 0.6
       });
 
-      return new Response(stream, {
-        headers: {
-          "content-type": "text/event-stream; charset=utf-8",
-          "cache-control": "no-cache, no-transform",
-          "x-content-type-options": "nosniff"
-        }
-      });
+      const answer =
+        (typeof result?.response === "string" && result.response) ||
+        (typeof result?.choices?.[0]?.message?.content === "string" && result.choices[0].message.content) ||
+        (typeof result?.output_text === "string" && result.output_text) ||
+        "";
+
+      if (!answer.trim()) {
+        console.error("Workers AI returned an empty or unrecognized response");
+        return json({ error: "مدل پاسخ متنی قابل‌استفاده‌ای برنگرداند. لطفاً دوباره تلاش کنید." }, 502);
+      }
+
+      return json({ answer });
     } catch (error) {
       // Keep provider internals out of the public response.
       console.error("Workers AI request failed", error?.name || "unknown");
