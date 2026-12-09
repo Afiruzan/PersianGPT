@@ -24,3 +24,11 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+      - name: Verify published static pages
+        run: |
+          test -s dist/index.html
+          test -s dist/privacy.html
+          test -s dist/terms.html
+          echo "Frontend and legal pages are present in the Worker assets directory."
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx wrangler deploy --dry-run --outdir=.wrangler/deploy
