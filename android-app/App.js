@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -277,7 +278,14 @@ function AppContent() {
           </>
         )}
       </View>
-      <View style={styles.footer}><Text style={styles.footerText}>ساخته‌شده با PersianGPT</Text><Text style={styles.footerText}>نسخه ۱.۰</Text></View>
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>ساخته‌شده با PersianGPT</Text>
+        <View style={styles.footerLinks}>
+          <Pressable onPress={() => Linking.openURL("https://persiangpt.ca-ce15.workers.dev/privacy.html")}><Text style={styles.footerLink}>حریم خصوصی</Text></Pressable>
+          <Pressable onPress={() => Linking.openURL("https://persiangpt.ca-ce15.workers.dev/terms.html")}><Text style={styles.footerLink}>شرایط استفاده</Text></Pressable>
+        </View>
+        <Text style={styles.footerText}>نسخه ۱.۰</Text>
+      </View>
     </SafeAreaView>
   );
 }
@@ -339,6 +347,8 @@ const styles = StyleSheet.create({
   errorText: { color: "#d7c39f", fontSize: 11, lineHeight: 19, textAlign: "right" },
   footer: { minHeight: 29, paddingHorizontal: 15, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)" },
   footerText: { color: "#696b76", fontSize: 9 },
+  footerLinks: { flexDirection: "row", alignItems: "center", gap: 12 },
+  footerLink: { color: "#bca5e8", fontSize: 9 },
   drawer: { flex: 1, padding: 16 },
   newChatButton: { backgroundColor: "rgba(167,139,250,0.12)", borderWidth: 1, borderColor: "rgba(196,181,253,0.24)", padding: 14, borderRadius: 11, alignItems: "center" },
   newChatText: { color: "#e4dcff", fontSize: 13, fontWeight: "700" },
