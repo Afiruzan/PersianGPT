@@ -19,6 +19,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 const HISTORY_KEY = "persiangpt.android.history.v1";
 const MAX_CONVERSATIONS = 30;
 const MAX_MESSAGES = 40;
+const REQUEST_TIMEOUT_MS = 45000;
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   "https://persiangpt.ca-ce15.workers.dev";
@@ -160,6 +161,14 @@ function AppContent() {
     }
   }
 
+  async function openLegalPage(url) {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError("باز کردن صفحه موردنظر ممکن نشد. اتصال اینترنت را بررسی کنید.");
+    }
+  }
+
   async function sendMessage(textValue = prompt) {
     const content = textValue.trim();
     if (!content || busy) return;
@@ -176,13 +185,17 @@ function AppContent() {
     setBusy(true);
     Keyboard.dismiss();
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
     try {
       const response = await fetch(API_BASE_URL.replace(/\/$/, "") + "/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json", "accept": "application/json" },
         body: JSON.stringify({
           messages: messagesForRequest(next)
-        })
+        }),
+        signal: controller.signal
       });
 
       let payload = {};
@@ -199,8 +212,13 @@ function AppContent() {
       ));
     } catch (err) {
       setMessages((current) => current.filter((item) => item.id !== assistantId));
-      setError(err instanceof Error ? err.message : "ارتباط با سرویس هوش مصنوعی برقرار نشد.");
+      if (err?.name === "AbortError") {
+        setError("پاسخ‌گویی بیش از ۴۵ ثانیه طول کشید. لطفاً اتصال را بررسی و دوباره تلاش کنید.");
+      } else {
+        setError(err instanceof Error ? err.message : "ارتباط با سرویس هوش مصنوعی برقرار نشد.");
+      }
     } finally {
+      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
@@ -319,8 +337,8 @@ function AppContent() {
       <View style={styles.footer}>
         <Text style={styles.footerText}>ساخته‌شده با PersianGPT</Text>
         <View style={styles.footerLinks}>
-          <Pressable onPress={() => Linking.openURL("https://persiangpt.ca-ce15.workers.dev/privacy.html")}><Text style={styles.footerLink}>حریم خصوصی</Text></Pressable>
-          <Pressable onPress={() => Linking.openURL("https://persiangpt.ca-ce15.workers.dev/terms.html")}><Text style={styles.footerLink}>شرایط استفاده</Text></Pressable>
+          <Pressable onPress={() => openLegalPage("https://persiangpt.ca-ce15.workers.dev/privacy.html")}><Text style={styles.footerLink}>حریم خصوصی</Text></Pressable>
+          <Pressable onPress={() => openLegalPage("https://persiangpt.ca-ce15.workers.dev/terms.html")}><Text style={styles.footerLink}>شرایط استفاده</Text></Pressable>
         </View>
         <Text style={styles.footerText}>نسخه ۱.۰</Text>
       </View>
