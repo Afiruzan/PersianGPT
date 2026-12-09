@@ -7,20 +7,121 @@ const suggestions = [
   { icon: "⌕", title: "تحقیق و تحلیل", detail: "یک مسئله را بررسی و نکات مهمش را جمع‌بندی کن" }
 ];
 
+function extractText(payload) {
+  if (payload?.choices?.[0]?.delta?.content) return payload.choices[0].delta.content;
+  if (payload?.choices?.[0]?.message?.content) return payload.choices[0].message.content;
+  if (typeof payload?.response === "string") return payload.response;
+  if (typeof payload?.output_text === "string") return payload.output_text;
+  return "";
+}
+
 export default function App() {
   const [prompt, setPrompt] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  function submitMessage(event) {
+  async function readEventStream(response, assistantId) {
+    if (!response.body) throw new Error("پاسخ جریانی از سرور دریافت نشد.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    function append(text) {
+      if (!text) return;
+      setMessages((current) => current.map((message) =>
+        message.id === assistantId ? { ...message, content: message.content + text } : message
+      ));
+    }
+
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          append(extractText(JSON.parse(data)));
+        } catch {
+          // Ignore non-JSON keepalive or provider metadata events.
+        }
+      }
+      if (done) break;
+    }
+
+    const finalLine = buffer.trim();
+    if (finalLine.startsWith("data:")) {
+      const data = finalLine.slice(5).trim();
+      if (data && data !== "[DONE]") {
+        try { append(extractText(JSON.parse(data))); } catch { /* ignore final metadata */ }
+      }
+    }
+  }
+
+  async function submitMessage(event) {
     event.preventDefault();
-    if (!prompt.trim()) return;
-    setNotice("رابط کاربری آماده است، اما سرویس مدل هوش مصنوعی هنوز متصل نشده است. پیام شما به هیچ مدل یا سرویس خارجی ارسال نشد.");
+    const content = prompt.trim();
+    if (!content || busy) return;
+
+    const userMessage = { id: `u-${Date.now()}`, role: "user", content };
+    const assistantId = `a-${Date.now() + 1}`;
+    const assistantMessage = { id: assistantId, role: "assistant", content: "" };
+    const nextMessages = [...messages, userMessage].slice(-20);
+
+    setMessages([...nextMessages, assistantMessage]);
+    setPrompt("");
+    setError("");
+    setBusy(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content: text }) => ({ role, content: text }))
+        })
+      });
+
+      if (!response.ok) {
+        let detail = "ارسال پیام ناموفق بود. لطفاً دوباره تلاش کنید.";
+        try {
+          const payload = await response.json();
+          if (payload?.error) detail = payload.error;
+        } catch { /* use safe default */ }
+        throw new Error(detail);
+      }
+
+      await readEventStream(response, assistantId);
+      setMessages((current) => current.map((message) =>
+        message.id === assistantId && !message.content
+          ? { ...message, content: "پاسخی دریافت نشد. لطفاً دوباره تلاش کنید." }
+          : message
+      ));
+    } catch (err) {
+      setMessages((current) => current.filter((message) => message.id !== assistantId));
+      setError(err instanceof Error ? err.message : "خطای نامشخصی رخ داد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startNewChat() {
+    if (busy) return;
+    setMessages([]);
+    setPrompt("");
+    setError("");
+    setMenuOpen(false);
   }
 
   function chooseSuggestion(detail) {
     setPrompt(detail);
-    setNotice("");
+    setError("");
     document.querySelector("#message-input")?.focus();
   }
 
@@ -33,7 +134,7 @@ export default function App() {
           <button className="icon-button close-sidebar" aria-label="بستن منو" onClick={() => setMenuOpen(false)}>×</button>
         </div>
 
-        <button className="new-chat" onClick={() => { setPrompt(""); setNotice(""); }}>
+        <button className="new-chat" onClick={startNewChat} disabled={busy}>
           <span className="new-chat-icon">＋</span>
           <span>گفت‌وگوی جدید</span>
           <span className="shortcut">⌘ K</span>
@@ -49,7 +150,7 @@ export default function App() {
           <div className="profile-avatar">م</div>
           <div className="profile-copy">
             <strong>مهمان</strong>
-            <span>بدون نیاز به حساب کاربری</span>
+            <span>گفت‌وگو در همین نشست</span>
           </div>
           <span className="more-icon">···</span>
         </div>
@@ -65,36 +166,53 @@ export default function App() {
             <span className="model-label">دستیار هوشمند <span className="chevron">⌄</span></span>
           </div>
           <div className="topbar-end">
-            <span className="status-pill"><span className="status-dot" /> نسخه اولیه</span>
-            <button className="language-button" type="button" aria-label="زبان فارسی">FA <span>⌄</span></button>
+            <span className="status-pill"><span className={`status-dot ${busy ? "working" : ""}`} /> {busy ? "در حال پاسخ‌گویی" : "نسخه آزمایشی"}</span>
+            <span className="language-button">FA</span>
           </div>
         </header>
 
-        <section className="conversation">
-          <div className="welcome-block">
-            <div className="welcome-symbol"><span>✳</span></div>
-            <div className="eyebrow">یک فضای تازه برای فکر کردن</div>
-            <h1>امروز چه چیزی<br className="mobile-break" /> در ذهن شماست؟</h1>
-            <p className="welcome-description">سؤال بپرسید، ایده‌پردازی کنید و چیزهای تازه یاد بگیرید.</p>
-          </div>
+        <section className={`conversation ${messages.length ? "conversation-active" : ""}`}>
+          {messages.length === 0 ? (
+            <>
+              <div className="welcome-block">
+                <div className="welcome-symbol"><span>✳</span></div>
+                <div className="eyebrow">یک فضای تازه برای فکر کردن</div>
+                <h1>امروز چه چیزی<br className="mobile-break" /> در ذهن شماست؟</h1>
+                <p className="welcome-description">سؤال بپرسید، ایده‌پردازی کنید و چیزهای تازه یاد بگیرید.</p>
+              </div>
 
-          <div className="suggestion-grid">
-            {suggestions.map((item) => (
-              <button className="suggestion-card" key={item.title} onClick={() => chooseSuggestion(item.detail)}>
-                <span className="suggestion-icon">{item.icon}</span>
-                <span className="suggestion-title">{item.title}</span>
-                <span className="suggestion-detail">{item.detail}</span>
-              </button>
-            ))}
-          </div>
+              <div className="suggestion-grid">
+                {suggestions.map((item) => (
+                  <button className="suggestion-card" key={item.title} onClick={() => chooseSuggestion(item.detail)}>
+                    <span className="suggestion-icon">{item.icon}</span>
+                    <span className="suggestion-title">{item.title}</span>
+                    <span className="suggestion-detail">{item.detail}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="message-list" aria-live="polite">
+              {messages.map((message) => (
+                <article className={`message-row ${message.role}`} key={message.id}>
+                  <div className="message-avatar">{message.role === "user" ? "شما" : "P"}</div>
+                  <div className="message-body">
+                    <div className="message-author">{message.role === "user" ? "شما" : "PersianGPT"}</div>
+                    <div className="message-content">{message.content || (busy && message.role === "assistant" ? <span className="typing-indicator">در حال نوشتن پاسخ…</span> : "")}</div>
+                  </div>
+                </article>
+              ))}
+              <div id="conversation-end" />
+            </div>
+          )}
 
           <div className="composer-wrap">
-            {notice && <div className="notice" role="status"><span>ⓘ</span>{notice}</div>}
+            {error && <div className="notice" role="alert"><span>ⓘ</span>{error}</div>}
             <form className="composer" onSubmit={submitMessage}>
               <textarea
                 id="message-input"
                 value={prompt}
-                onChange={(event) => { setPrompt(event.target.value); setNotice(""); }}
+                onChange={(event) => { setPrompt(event.target.value); setError(""); }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
@@ -104,19 +222,20 @@ export default function App() {
                 placeholder="پیام خود را اینجا بنویسید..."
                 rows={2}
                 aria-label="متن پیام"
+                disabled={busy}
               />
               <div className="composer-tools">
-                <div className="composer-hint"><span>＋</span><span>ارسال پیام پس از اتصال مدل فعال می‌شود</span></div>
-                <button className="send-button" type="submit" disabled={!prompt.trim()} aria-label="ارسال پیام">↑</button>
+                <div className="composer-hint"><span>＋</span><span>Enter برای ارسال · Shift + Enter برای خط جدید</span></div>
+                <button className="send-button" type="submit" disabled={!prompt.trim() || busy} aria-label="ارسال پیام">{busy ? "…" : "↑"}</button>
               </div>
             </form>
-            <p className="disclaimer">PersianGPT ممکن است اشتباه کند. اطلاعات مهم را بررسی کنید.</p>
+            <p className="disclaimer">پاسخ‌ها ممکن است اشتباه باشند؛ اطلاعات مهم را بررسی کنید.</p>
           </div>
         </section>
 
         <footer className="page-footer">
-          <span>ساخته‌شده برای گفت‌وگو، یادگیری و کشف ایده‌ها</span>
-          <span><i /> فارسی، ساده و در دسترس</span>
+          <span>پیام‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند.</span>
+          <span><i /> تاریخچه گفتگو روی سرور ذخیره نمی‌شود</span>
         </footer>
       </main>
     </div>
