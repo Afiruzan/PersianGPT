@@ -2,7 +2,7 @@ name: PersianGPT Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-native-app]
     paths:
       - "android-app/**"
       - ".github/workflows/android-apk.yml"
