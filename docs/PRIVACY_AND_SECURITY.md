@@ -9,7 +9,7 @@ When a visitor submits a message:
 2. The Cloudflare Worker validates the request and forwards the conversation to Cloudflare Workers AI for inference.
 3. The generated response is streamed back to the browser.
 
-The MVP does not intentionally save chat history to a PersianGPT database. Conversation state remains in browser memory and is lost when the page is reloaded or closed. The request is nevertheless processed by Cloudflare infrastructure; do not describe the service as fully offline or as never transmitting user data.
+The MVP does not intentionally save chat history to a PersianGPT database. Up to 30 recent conversations (up to 40 messages each) are stored in the browser's localStorage on the visitor's device. They remain available in that browser until the visitor clears site data or deletes the conversations. They are not synchronized across devices and are not an account-based backup. The request content is still transmitted to Cloudflare infrastructure and Workers AI for inference; do not describe the service as fully offline or as never transmitting user data.
 
 ## 2. Model provider
 
@@ -37,7 +37,8 @@ The built-in Cloudflare rate limiter is approximate, per-location, and can allow
 
 - [ ] Verify Cloudflare account and model access.
 - [ ] Verify the actual model's current retention and privacy terms.
-- [ ] Test that chat contents are not written to a PersianGPT database or logs.
+- [ ] Test that chat contents are not written to a PersianGPT database or application logs.
+- [ ] Explain browser-local history and shared-device risks in the public privacy notice.
 - [ ] Verify no secret is present in the browser bundle or Git history.
 - [ ] Verify rate-limit behavior under repeated requests.
 - [ ] Add a public-facing privacy notice linked from the UI.
