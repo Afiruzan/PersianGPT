@@ -41,6 +41,36 @@ function titleFor(messages) {
   return value.length > 34 ? value.slice(0, 34) + "…" : value || "گفت‌وگوی جدید";
 }
 
+function sanitizeHistory(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item.id === "string" && Array.isArray(item.messages))
+    .map((item) => {
+      const safeMessages = item.messages
+        .filter((message) =>
+          message &&
+          typeof message.id === "string" &&
+          (message.role === "user" || message.role === "assistant") &&
+          typeof message.content === "string"
+        )
+        .slice(-MAX_MESSAGES)
+        .map((message) => ({
+          id: message.id,
+          role: message.role,
+          content: message.content.slice(0, 12000)
+        }));
+      return {
+        id: item.id,
+        title: typeof item.title === "string" ? item.title.slice(0, 80) : titleFor(safeMessages),
+        updatedAt: Number.isFinite(item.updatedAt) ? item.updatedAt : 0,
+        messages: safeMessages
+      };
+    })
+    .filter((item) => item.messages.length > 0)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_CONVERSATIONS);
+}
+
 function AppContent() {
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState([]);
@@ -58,11 +88,7 @@ function AppContent() {
       .then((raw) => {
         if (!alive || !raw) return;
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return;
-        const safe = parsed
-          .filter((item) => item && typeof item.id === "string" && Array.isArray(item.messages))
-          .slice(0, MAX_CONVERSATIONS);
-        setHistory(safe);
+        setHistory(sanitizeHistory(parsed));
       })
       .catch(() => setError("خواندن تاریخچه ذخیره‌شده ممکن نشد."))
       .finally(() => setHistoryReady(true));
