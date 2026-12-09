@@ -8,7 +8,8 @@ PersianGPT is a Persian-first, bilingual AI chat web application. The project is
 
 - Natural right-to-left Persian interface, with English support.
 - Responsive chat experience for desktop and mobile.
-- Streaming AI responses.
+- AI responses through the Cloudflare Worker API.
+- Browser-local history for up to 30 recent conversations (not synchronized across devices).
 - Clear handling of provider limits, unavailable services, and errors.
 - No exposed API keys in browser code.
 - Transparent privacy and data-retention information.
@@ -53,7 +54,8 @@ Cloudflare's official [Workers Builds guide](https://developers.cloudflare.com/w
 | Area | Status |
 |---|---|
 | GitHub repository and project documents | Committed |
-| React chat interface | Implemented in source; build check pending |
+| React chat interface | Implemented |
+| Browser-local conversation history | Implemented in source; deployment verification pending |
 | Server-side chat endpoint | Implemented in source; live binding pending |
 | Workers AI model selection | Configured; live inference not verified |
 | Rate limiting | Configured in source; live behavior not verified |
