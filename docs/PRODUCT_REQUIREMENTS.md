@@ -1,7 +1,7 @@
 # PersianGPT — Product Requirements
 
-**Version:** 1.0  
-**Status:** Initial specification
+**Version:** 1.1  
+**Status:** MVP source implementation in progress; deployment pending.
 
 ## 1. Product vision
 
@@ -12,11 +12,11 @@ Build a public, Persian-first AI chat website with a familiar conversational int
 - Clean ChatGPT-style conversation layout.
 - Correct Persian right-to-left rendering and readable mixed Persian/English text.
 - Responsive layout on mobile, tablet, and desktop.
-- New conversation and clear conversation state.
+- New conversation control.
 - Message composition with Enter-to-send and Shift+Enter for a newline.
 - Distinct user and assistant messages.
-- Markdown rendering for paragraphs, lists, links, and code blocks.
-- Copy response control.
+- Streaming AI responses.
+- Copy response control (planned).
 - Loading, streaming, empty, error, and rate-limit states.
 - Accessible labels, keyboard navigation, and visible focus.
 
@@ -24,19 +24,18 @@ Build a public, Persian-first AI chat website with a familiar conversational int
 
 ### Must have
 1. Public landing/chat page.
-2. Persian RTL default with a usable English mode.
+2. Persian RTL default with English support.
 3. Chat input and conversation transcript.
-4. Real model responses through a server-side integration.
+4. Genuine model responses through a server-side integration.
 5. Server-side secret management; no provider key in client bundles.
 6. Request validation, bounded message size, and basic abuse/rate controls.
 7. Clear provider-unavailable and quota-exceeded messages.
-8. Privacy notice explaining what is sent to the model provider.
+8. Privacy notice explaining that messages are sent to the model provider.
 
 ### Should have
-- Response streaming if supported by the chosen provider.
+- Response streaming.
 - Start-new-chat control.
-- Copy message.
-- Basic Markdown and syntax-highlighted code.
+- Basic Markdown and code rendering.
 - A small set of configurable system instructions.
 
 ### Explicitly out of scope for the first release
@@ -54,10 +53,21 @@ Build a public, Persian-first AI chat website with a familiar conversational int
 - The owner should not need to install software, use a terminal, configure a server, or debug code.
 - Use GitHub and browser-based workflows wherever possible.
 - A free website host does not imply free or unlimited model inference.
-- A provider may impose daily quotas, rate limits, geographic restrictions, account verification, or changing terms.
+- Provider quotas, model access, and service terms may change.
 - Do not launch publicly until the actual model endpoint has been tested from the deployment environment.
 
-## 5. Acceptance criteria
+## 5. Current implementation
+
+- React/Vite user interface with Persian RTL layout.
+- Streaming chat client calling same-origin `/api/chat`.
+- Cloudflare Worker API with request validation.
+- Workers AI model configured as `@cf/zai-org/glm-4.7-flash`.
+- Approximate rate limit configured as 10 requests per 60 seconds per IP.
+- Browser-only conversation state; no server database configured.
+
+These are source-code facts, not proof of a deployed service. Live inference remains unverified until Cloudflare deployment and end-to-end testing.
+
+## 6. Acceptance criteria
 
 The MVP is accepted only when all of the following are demonstrated:
 
@@ -67,16 +77,17 @@ The MVP is accepted only when all of the following are demonstrated:
 - A user can send a message and receive a genuine response from the configured model.
 - The API key is absent from browser source, client network payloads, and repository history.
 - Invalid input, provider errors, and quota exhaustion produce understandable messages.
-- Basic automated checks pass.
+- Automated build checks pass.
 - The privacy notice matches the actual implementation and provider terms.
-- The deployment and inference costs/quotas are documented honestly.
+- Deployment and inference costs/quotas are documented honestly.
 
 A static mockup or a chat interface with canned replies does **not** satisfy the real-AI acceptance criterion.
 
-## 6. Success measures
+## 7. Success measures
 
 - Successful end-to-end chat requests.
 - Error and rate-limit frequency.
 - Response latency.
 - Actual inference usage against the provider's free quota.
+- Persian response quality judged with a small human-evaluated test set.
 - Mobile usability and accessibility checks.
