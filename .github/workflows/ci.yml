@@ -2,7 +2,7 @@ name: PersianGPT CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-native-app]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,5 +51,25 @@ jobs:
               raise SystemExit(f"Missing expected tables: {sorted(missing)}")
           print("Draft account/billing migration syntax is valid; no persistent database was changed.")
           PY
+      - name: Validate Telegram Serverless project files
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("tgcloud.jsonc").read_text(encoding="utf-8"))
+          assert config["static"]["source"] == "dist"
+          for path in [
+              "tgcloud/schema.js",
+              "tgcloud/handlers/message.js",
+              "tgcloud/endpoints/chat.js",
+              "docs/TELEGRAM_SERVERLESS.md",
+          ]:
+              assert Path(path).is_file() and Path(path).stat().st_size > 0, path
+          print("Telegram Serverless configuration and modules are present.")
+          PY
+          node --check tgcloud/schema.js
+          node --check tgcloud/handlers/message.js
+          node --check tgcloud/endpoints/chat.js
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx wrangler deploy --dry-run --outdir=.wrangler/deploy
