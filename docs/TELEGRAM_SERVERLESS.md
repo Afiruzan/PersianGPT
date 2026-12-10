@@ -22,8 +22,8 @@ The repository is prepared for the Telegram Serverless CLI, but the platform acc
 
 1. Create a bot with `@BotFather` if one does not already exist. Do not send the bot token in this repository or in a chat message.
 2. Open the bot's **Serverless → CLI Access** in BotFather and obtain its CLI access token.
-3. On a trusted computer, install Node.js 18+ and run `npx @tgcloud/cli login` using the CLI access token. Keep the token local and private.
-4. In this repository branch, run `npm install` and `npm run deploy:telegram`. This builds `dist/` and deploys the bot modules plus the Mini App static files.
+3. On a trusted computer, install Node.js 18+ and run `npx --yes --package=@tgcloud/cli tgcloud login` using the CLI access token. Keep the token local and private.
+4. In this repository branch, run `npm install` and `npm run deploy:telegram` (the script downloads the Telegram CLI on demand). This builds `dist/` and deploys the bot modules plus the Mini App static files.
 5. The CLI prints the actual Mini App URL in the form `https://app<app_id>.tgcloud.ai/`. Configure it as the bot's **Main Mini App** in BotFather. This enables the Open App entry point in the bot profile.
 6. Test `/start`, direct bot messages, and the Mini App from a real Telegram account.
 
