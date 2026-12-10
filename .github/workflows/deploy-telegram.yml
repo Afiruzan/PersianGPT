@@ -1,0 +1,36 @@
+name: Deploy PersianGPT Telegram Mini App
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: persiangpt-telegram-serverless-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build PersianGPT Mini App
+        run: npm run build
+      - name: Deploy to Telegram Serverless
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          test -n "$TGCLOUD_TOKEN" || {
+            echo "::error::Add the TGCLOUD_TOKEN repository Actions secret before deployment."
+            exit 1
+          }
+          npx --yes --package=@tgcloud/cli@0.3.0 tgcloud push

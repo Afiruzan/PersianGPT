@@ -45,6 +45,15 @@ export default function App() {
   const [messages, setMessages] = useState(() => readSavedConversations()[0]?.messages || []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const telegramWebApp = typeof window !== "undefined" ? window.Telegram?.WebApp : null;
+  const telegramUser = telegramWebApp?.initDataUnsafe?.user;
+
+  useEffect(() => {
+    if (!telegramWebApp) return;
+    telegramWebApp.ready();
+    telegramWebApp.expand();
+    try { telegramWebApp.setHeaderColor("#101114"); } catch { /* older Telegram clients */ }
+  }, [telegramWebApp]);
 
   useEffect(() => {
     try {
@@ -87,24 +96,34 @@ export default function App() {
     setBusy(true);
 
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          messages: nextMessages.map(({ role, content: text }) => ({ role, content: text }))
-        })
-      });
+      const requestMessages = nextMessages.map(({ role, content: text }) => ({ role, content: text }));
+      const telegramServerless = window.Telegram?.WebApp?.Serverless;
+      let payload;
 
-      if (!response.ok) {
-        let detail = "ارسال پیام ناموفق بود. لطفاً دوباره تلاش کنید.";
-        try {
-          const payload = await response.json();
-          if (payload?.error) detail = payload.error;
-        } catch { /* use safe default */ }
-        throw new Error(detail);
+      if (typeof telegramServerless?.call === "function") {
+        payload = await new Promise((resolve, reject) => {
+          telegramServerless.call("chat", { messages: requestMessages }, (callError, result) => {
+            if (callError) reject(callError);
+            else resolve(result);
+          });
+        });
+      } else {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messages: requestMessages })
+        });
+
+        if (!response.ok) {
+          let detail = "ارسال پیام ناموفق بود. لطفاً دوباره تلاش کنید.";
+          try {
+            const errorPayload = await response.json();
+            if (errorPayload?.error) detail = errorPayload.error;
+          } catch { /* use safe default */ }
+          throw new Error(detail);
+        }
+        payload = await response.json();
       }
-
-      const payload = await response.json();
       const answer = typeof payload?.answer === "string" ? payload.answer.trim() : "";
       if (!answer) {
         throw new Error(payload?.error || "مدل پاسخ متنی قابل‌استفاده‌ای برنگرداند.");
@@ -191,8 +210,8 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="profile-avatar">م</div>
           <div className="profile-copy">
-            <strong>مهمان</strong>
-            <span>ذخیره‌شده در این مرورگر</span>
+            <strong>{telegramUser?.first_name || "مهمان"}</strong>
+            <span>{telegramUser ? "حساب تلگرام" : "ذخیره‌شده در همین دستگاه"}</span>
           </div>
           <span className="more-icon">···</span>
         </div>
@@ -277,7 +296,8 @@ export default function App() {
 
         <footer className="page-footer">
           <span>پیام‌ها برای تولید پاسخ به سرویس هوش مصنوعی ارسال می‌شوند.</span>
-          <span><i /> تاریخچه فقط در همین مرورگر ذخیره می‌شود</span>
+          <span><i /> تاریخچه فقط در همین دستگاه ذخیره می‌شود</span>
+          <span className="legal-links"><a href="/privacy.html">حریم خصوصی</a><a href="/terms.html">شرایط استفاده</a></span>
         </footer>
       </main>
     </div>

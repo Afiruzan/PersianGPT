@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:telegram": "npm run build && npx --yes --package=@tgcloud/cli tgcloud push"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",
@@ -16,6 +17,6 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "wrangler": "^4.102.0"
+    "wrangler": "^4.135.0"
   }
 }
