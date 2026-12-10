@@ -18,16 +18,17 @@
 
 ## Deploying Telegram Serverless
 
-The repository is prepared for the Telegram Serverless CLI, but the platform account/bot association requires the bot owner:
+The repository includes a manual GitHub Actions deployment workflow. The bot owner must authorize the deployment once by adding the Telegram Serverless CLI access token as a repository secret:
 
-1. Create a bot with `@BotFather` if one does not already exist. Do not send the bot token in this repository or in a chat message.
-2. Open the bot's **Serverless → CLI Access** in BotFather and obtain its CLI access token.
-3. On a trusted computer, install Node.js 18+ and run `npx --yes --package=@tgcloud/cli tgcloud login` using the CLI access token. Keep the token local and private.
-4. In this repository branch, run `npm install` and `npm run deploy:telegram` (the script downloads the Telegram CLI on demand). This builds `dist/` and deploys the bot modules plus the Mini App static files.
-5. The CLI prints the actual Mini App URL in the form `https://app<app_id>.tgcloud.ai/`. Configure it as the bot's **Main Mini App** in BotFather. This enables the Open App entry point in the bot profile.
-6. Test `/start`, direct bot messages, and the Mini App from a real Telegram account.
+1. In BotFather, open your bot → **Serverless** → **CLI Access** → **Access token**. This is separate from the Bot API token. Never paste either token into a chat, issue, source file, or commit.
+2. Open the GitHub repository **Settings → Secrets and variables → Actions → New repository secret**.
+3. Set the secret name to exactly `TGCLOUD_TOKEN` and paste the CLI access token into the secret value field. Save it. GitHub Actions exposes it only to the deployment job; the workflow does not print it or write it into the repository.
+4. Merge this pull request into `main` after reviewing it. The deployment workflow is available from the default branch.
+5. In GitHub, open **Actions → Deploy PersianGPT Telegram Mini App → Run workflow** and run it on `main`. The workflow builds the Vite front end and runs `tgcloud push` using the secret.
+6. On a successful deployment, inspect the workflow log for the Mini App URL in the form `https://app<app_id>.tgcloud.ai/`. Use that exact URL in BotFather when it asks for the Mini App URL / Main Mini App. Do not guess or substitute the Cloudflare Worker URL.
+7. Test `/start`, direct bot messages, and **Open App** from a real Telegram account.
 
-The deployment cannot be completed from GitHub alone: Telegram must authorize a specific bot and issue its CLI access token. Do not commit `.tgcloud/` or any access token.
+The deployment workflow is manual and restricted to `main`; it does not deploy on every push. The CLI token is supplied through the `TGCLOUD_TOKEN` environment variable and is not stored in `.tgcloud/` or the repository.
 
 ## Limits and privacy
 
