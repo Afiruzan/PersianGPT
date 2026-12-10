@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:telegram": "npm run build && npx @tgcloud/cli push"
+    "deploy:telegram": "npm run build && npx --yes --package=@tgcloud/cli tgcloud push"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",
